@@ -20,11 +20,10 @@
 <section id="loginView" class="login-wrap">
   <div class="login-art"><div class="brand-mark">A</div><div style="margin-top:34px;color:#8fe1d9;font-weight:800;letter-spacing:2px">ALVEND HOSPITALITY</div><h1>Manage better.<br>Serve brighter.</h1><p>Satu platform untuk mengelola penjualan, pembelian, operasional, stok, dan performa seluruh cabang Rumah Makan Alvend.</p><div style="margin-top:45px;color:#a8c2ce;font-size:12px">RESTAURANT MANAGEMENT SYSTEM · MULTI OUTLET</div></div>
   <div class="login-card"><form id="loginForm" class="login-box"><div class="brand-mark">A</div><h2>Selamat datang</h2><div class="muted">Masuk ke Rumah Makan Alvend</div>
-    <div class="field"><label>JENIS AKUN</label><select id="loginType"><option value="staff">Owner / Kasir (User ID)</option><option value="developer">Developer (Email)</option></select></div>
     <div class="field"><label id="loginIdentityLabel">USER ID</label><input id="loginIdentity" required autocomplete="username" placeholder="Masukkan User ID"></div>
     <div class="field"><label>PASSWORD</label><input id="loginPassword" required type="password" autocomplete="current-password" placeholder="Masukkan password"></div>
     <button class="btn block" type="submit" id="loginButton">Masuk ke Dashboard →</button><div id="loginError" class="notice warn hidden"></div>
-    <div class="login-hint">Akses menggunakan akun yang dibuat melalui sistem. Hubungi Owner jika belum memiliki akun.</div>
+    <div class="login-hint">Masukkan User ID dan password. Akun Developer menggunakan User ID <b>developer</b>.</div>
   </form></div>
 </section>
 <section id="appView" class="app hidden">
@@ -47,6 +46,8 @@ const SUPABASE_URL = "https://pgzcgzdczfllxqpmnqqn.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_oPbSCzfybkADNrdqxIKIMA_oO1HWtKJ";
 const sbReady = SUPABASE_URL.includes(".supabase.co") && !SUPABASE_URL.includes("YOUR_PROJECT") && !SUPABASE_ANON_KEY.includes("YOUR_");
 const db = sbReady ? window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY) : null;
+const DEVELOPER_USER_ID = "developer";
+const DEVELOPER_AUTH_EMAIL = "bookingeast0@gmail.com";
 const $ = s => document.querySelector(s);
 const money = n => new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n)||0);
 const today = () => new Date().toISOString().slice(0,10);
@@ -59,17 +60,20 @@ function isOwner(){return ["owner","developer"].includes(profile?.role)}
 function can(key){return profile?.role==="developer"||profile?.role==="owner"||profile?.permissions?.includes(key)}
 function requireConfig(){if(!db){toast("Konfigurasi Supabase belum diisi. Buka bagian KONFIGURASI di index.html.");return false}return true}
 async function authLogin(e){e.preventDefault();$("#loginError").classList.add("hidden");if(!requireConfig())return;
- const type=$("#loginType").value, identity=$("#loginIdentity").value.trim(), password=$("#loginPassword").value;
+ const identity=$("#loginIdentity").value.trim(), password=$("#loginPassword").value;
+ const isDeveloperLogin=identity.toLowerCase()===DEVELOPER_USER_ID;
+ const email=isDeveloperLogin?DEVELOPER_AUTH_EMAIL:identity.toLowerCase().replace(/[^a-z0-9._-]/g,"")+"@alvend.local";
  $("#loginButton").disabled=true;$("#loginButton").textContent="Memverifikasi...";
  try{
-   const email=type==="developer"?identity:identity.toLowerCase().replace(/[^a-z0-9._-]/g,"")+"@alvend.local";
    const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;
    sessionUser=data.user;
    const {data:p,error:pe}=await db.from("app_profiles").select("*").eq("id",sessionUser.id).single();if(pe)throw new Error("Profil user belum dibuat atau tidak memiliki akses.");
-   profile=p;if(type==="developer"&&profile.role!=="developer")throw new Error("Akun ini bukan akun Developer.");
-   if(type==="staff"&&profile.role==="developer")throw new Error("Silakan gunakan login Developer.");
+   profile=p;
+   if(!profile.is_active)throw new Error("Akun ini sedang dinonaktifkan. Hubungi Owner.");
+   if(isDeveloperLogin&&(profile.role!=="developer"||String(profile.user_id||"").toLowerCase()!==DEVELOPER_USER_ID))throw new Error("Profil Developer belum terhubung dengan akun Authentication ini.");
+   if(!isDeveloperLogin&&profile.role==="developer")throw new Error("Gunakan User ID developer untuk masuk ke akun ini.");
    await enterApp();
- }catch(err){$("#loginError").textContent=err.message||"Login gagal";$("#loginError").classList.remove("hidden");if(sessionUser){await db.auth.signOut();sessionUser=null}}
+ }catch(err){$("#loginError").textContent=err.message||"Login gagal";$("#loginError").classList.remove("hidden");if(sessionUser){await db.auth.signOut();sessionUser=null;profile=null}}
  finally{$("#loginButton").disabled=false;$("#loginButton").textContent="Masuk ke Dashboard →"}
 }
 async function enterApp(){ $("#loginView").classList.add("hidden");$("#appView").classList.remove("hidden");$("#sideUser").textContent=profile.full_name||profile.user_id||"Developer";$("#sideRole").textContent=profile.role.toUpperCase();document.querySelectorAll(".owner-only").forEach(x=>x.classList.toggle("hidden",!isOwner()));$("#todayLabel").textContent=new Date().toLocaleDateString("id-ID",{weekday:"short",day:"2-digit",month:"short",year:"numeric"});await loadBranches();await loadMenus();await navigate("dashboard")}
@@ -125,11 +129,11 @@ function exportReport(){
  ["B5","B6","B7","B8","B9","B10"].forEach(ref=>{if(ws[ref])ws[ref].z='"Rp" #,##0'});
  ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:1}}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Laba Rugi");
  XLSX.writeFile(wb,"Laporan_Laba_Rugi_Alvend_"+new Date().toISOString().slice(0,10)+".xlsx");toast("Laporan Excel berhasil dibuat");
-}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+}
 async function usersPage(el){let {data,error}=await db.from("app_profiles").select("id,user_id,full_name,role,permissions,is_active,branch_id").neq("role","developer").order("full_name");if(error)throw error;cache.users=data||[];el.innerHTML=head("Kelola User","Buat akun Owner/Kasir dan tentukan akses setiap modul",`<button class="btn" onclick="userModal()">＋ Tambah User</button>`)+`<div class="notice">Akun Developer tidak ditampilkan dan tidak dapat dikelola dari halaman Owner. Pembuatan akun baru memerlukan Supabase Edge Function yang aman.</div><div class="panel"><h3>Daftar Pengguna</h3>${table(["User ID","Nama","Role","Hak Akses","Status"],cache.users.map(u=>`<tr><td>${esc(u.user_id)}</td><td>${esc(u.full_name)}</td><td>${esc(u.role)}</td><td>${(u.permissions||[]).length} modul</td><td>${u.is_active?'<span class="pill">Aktif</span>':'<span class="pill red">Nonaktif</span>'}</td></tr>`))}</div>`}
 function userModal(){modal("Tambah User",`<div class="notice warn">Akun autentikasi dibuat melalui Edge Function <b>create-staff-user</b>. Jangan membuat user Auth langsung dari browser.</div><form id="dataForm"><div class="form-grid">${field("User ID","user_id")}${field("Nama Lengkap","full_name")}${field("Password awal","password","password")}${selectField("Role","role",[{value:"cashier",label:"Kasir"},{value:"owner",label:"Owner"}])}${selectField("Cabang","branch_id",branches.map(b=>({value:b.id,label:b.name})))}</div><div class="field"><label>Hak Akses Kasir</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${["sales","purchases","expenses","inventory","menus","reports"].map(k=>`<label><input type="checkbox" name="permissions" value="${k}" ${["sales"].includes(k)?"checked":""}> ${titles[k]}</label>`).join("")}</div></div><div class="form-actions"><button type="button" class="btn secondary" onclick="closeModal()">Batal</button><button class="btn">Buat User</button></div></form>`);$("#dataForm").onsubmit=async e=>{e.preventDefault();let d=formData(e.target),permissions=[...e.target.querySelectorAll('[name="permissions"]:checked')].map(x=>x.value);try{let {data,error}=await db.functions.invoke("create-staff-user",{body:{user_id:d.user_id,full_name:d.full_name,password:d.password,role:d.role,branch_id:d.branch_id,permissions}});if(error)throw error;if(data?.error)throw Error(data.error);toast("User berhasil dibuat");closeModal();await navigate("users")}catch(x){toast("Gagal membuat user: "+x.message)}}}
 function settingsPage(el){el.innerHTML=head("Pengaturan Sistem","Konfigurasi operasional Rumah Makan Alvend")+`<div class="grid-even"><div class="panel"><h3>Metode Pembayaran</h3><div class="notice">Metode pembayaran aktif: Cash, Transfer, QRIS.</div><p class="muted">Pengaturan pajak, service charge, diskon, dan identitas outlet dapat ditambahkan sesuai kebijakan bisnis.</p></div><div class="panel"><h3>Keamanan</h3><p>Developer menggunakan autentikasi email khusus. Owner dan Kasir menggunakan User ID yang dipetakan ke akun Auth.</p><p class="muted">Service Role Key tidak boleh diletakkan di browser.</p></div></div>`}
-$("#loginForm").addEventListener("submit",authLogin);$("#loginType").addEventListener("change",()=>{$("#loginIdentityLabel").textContent=$("#loginType").value==="developer"?"EMAIL DEVELOPER":"USER ID";$("#loginIdentity").placeholder=$("#loginType").value==="developer"?"developer@domain.com":"Masukkan User ID";$("#loginIdentity").type="text"});
+$("#loginForm").addEventListener("submit",authLogin);
 $("#logoutBtn").addEventListener("click",logout);$("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
 $("#activeBranch").addEventListener("change",async e=>{activeBranch=e.target.value;await loadMenus();await navigate(page)});
 if(!sbReady){$("#loginError").textContent="Sebelum login, isi SUPABASE_URL dan SUPABASE_ANON_KEY di bagian KONFIGURASI pada file index.html.";$("#loginError").classList.remove("hidden")}

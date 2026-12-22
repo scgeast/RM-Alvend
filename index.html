@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<title>Bali Resto — POS System</title>
+<title>Alvend Resto — POS System</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -286,7 +286,7 @@ tbody tr:hover{background:var(--card2);}
 }
 button:focus-visible,.nav-item:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
 /* =========================================================
-   PROFESSIONAL UPGRADE — Bali Resto POS
+   PROFESSIONAL UPGRADE — Alvend Resto POS
    ========================================================= */
 :root{
   --bg:#f4f2ec; --bg2:#ece8dd; --card:#ffffff; --card2:#faf8f2;
@@ -542,8 +542,8 @@ tbody tr:hover{background:#f8f5ed;}
   <div class="login-card">
     <div class="login-visual">
       <div class="lv-brand">
-        <div class="logo-mark logo-mark-lg">B</div>
-        <div><div class="lv-name">Bali Resto</div><div class="lv-tag">Point of Sale</div></div>
+        <div class="logo-mark logo-mark-lg">A</div>
+        <div><div class="lv-name">Alvend Resto</div><div class="lv-tag">Point of Sale</div></div>
       </div>
       <div class="lv-body">
         <h2 class="lv-title" id="lvTitle">Kelola resto Anda dengan tenang.</h2>
@@ -559,7 +559,7 @@ tbody tr:hover{background:#f8f5ed;}
     <div class="login-form">
       <div class="brand-compact">
         <div class="logo-mark">B</div>
-        <div><h1>Bali Resto</h1><p id="loginSubtitle">Point of Sale System</p></div>
+        <div><h1>Alvend Resto</h1><p id="loginSubtitle">Point of Sale System</p></div>
       </div>
       <div class="err" id="loginErr"></div>
       <div class="field"><label id="lblUserId">User ID</label><input type="text" id="loginUser" placeholder="masukkan user id" autocomplete="off"></div>
@@ -588,7 +588,7 @@ tbody tr:hover{background:#f8f5ed;}
 <div id="app">
   <div id="sidebarOverlay" onclick="closeSidebar()"></div>
   <aside class="sidebar" id="sidebar">
-    <div class="brand"><div class="logo-mark">B</div><div><h1>Bali Resto</h1><p>POS SYSTEM</p></div></div>
+    <div class="brand"><div class="logo-mark">B</div><div><h1>Alvend Resto</h1><p>POS SYSTEM</p></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="user-badge" id="userBadge" role="button" tabindex="0" aria-label="Profile User" onclick="openUserProfile()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUserProfile()}">
       <div class="avatar" id="uAvatar">O</div>
@@ -1691,7 +1691,7 @@ function renderSubInfoResto(){
   return `
     <div class="section-title">${t('subInfoResto')}</div>
     <div class="card"><div class="grid grid-2">
-      <div class="field"><label>${t('namaResto')}</label><input type="text" value="Bali Resto" readonly style="width:100%;padding:12px 16px;border-radius:12px;background:var(--card2);border:1.5px solid var(--border);color:var(--txt);font-weight:500;font-family:'Inter';"></div>
+      <div class="field"><label>${t('namaResto')}</label><input type="text" value="Alvend Resto" readonly style="width:100%;padding:12px 16px;border-radius:12px;background:var(--card2);border:1.5px solid var(--border);color:var(--txt);font-weight:500;font-family:'Inter';"></div>
       <div class="field"><label>${t('lokasi')}</label><input type="text" value="Denpasar, Bali" readonly style="width:100%;padding:12px 16px;border-radius:12px;background:var(--card2);border:1.5px solid var(--border);color:var(--txt);font-weight:500;font-family:'Inter';"></div>
       <div class="field"><label>${t('mataUang')}</label><input type="text" value="IDR (Rupiah)" readonly style="width:100%;padding:12px 16px;border-radius:12px;background:var(--card2);border:1.5px solid var(--border);color:var(--txt);font-weight:500;font-family:'Inter';"></div>
       <div class="field"><label>${t('zonaWaktu')}</label><input type="text" value="WITA (UTC+8)" readonly style="width:100%;padding:12px 16px;border-radius:12px;background:var(--card2);border:1.5px solid var(--border);color:var(--txt);font-weight:500;font-family:'Inter';"></div>

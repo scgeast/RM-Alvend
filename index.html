@@ -535,7 +535,7 @@ tbody tr:hover{background:#f8f5ed;}
 .analysis-badge svg{width:14px;height:14px;flex-shrink:0;}
 
 </style>
-</head>
+<style>.user-badge{cursor:pointer;transition:background .18s,box-shadow .18s}.user-badge:hover,.user-badge:focus-visible{background:rgba(128,160,160,.15);outline:2px solid var(--accent,#168b83);outline-offset:2px}.user-badge .avatar{overflow:hidden;flex-shrink:0}</style></head>
 <body>
 
 <div id="loginScreen">
@@ -590,7 +590,7 @@ tbody tr:hover{background:#f8f5ed;}
   <aside class="sidebar" id="sidebar">
     <div class="brand"><div class="logo-mark">B</div><div><h1>Bali Resto</h1><p>POS SYSTEM</p></div></div>
     <nav class="nav" id="nav"></nav>
-    <div class="user-badge">
+    <div class="user-badge" id="userBadge" role="button" tabindex="0" aria-label="Profile User" onclick="openUserProfile()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUserProfile()}">
       <div class="avatar" id="uAvatar">O</div>
       <div class="info"><div class="name" id="uName">Owner</div><div class="role" id="uRole">OWNER</div></div>
     </div>
@@ -992,7 +992,7 @@ function enterApp(){
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   const u = state.user;
-  document.getElementById('uAvatar').textContent = u.name.charAt(0).toUpperCase();
+  paintUserAvatar(u);
   document.getElementById('uName').textContent = u.name;
   document.getElementById('uRole').textContent = u.role.toUpperCase();
   const allowed = allowedMenus();
@@ -1003,8 +1003,8 @@ function enterApp(){
   closeSidebar();
   if(window.innerWidth > 900 && LS.get('bfr_sidebar_collapsed')) document.body.classList.add('sidebar-collapsed');
 }
-function allowedMenus(){ const u = state.user; return u ? MENUS.filter(m => u.perms.includes(m.key)) : []; }
-function can(perm){ return state.user && state.user.perms.includes(perm); }
+function allowedMenus(){ const u = state.user; return u ? MENUS.filter(m => u.perms.includes(m.key) || (m.key==='pengaturan' && u.perms.includes('pengaturan_bahasa'))) : []; }
+function can(perm){ return state.user && (state.user.perms.includes(perm) || (perm==='pengaturan' && state.user.perms.includes('pengaturan_bahasa'))); }
 function isOwner(){ return state.user && state.user.role === 'owner'; }
 function canDeletePenjualan(){ return can(DELETE_PERM); }
 
@@ -1282,6 +1282,7 @@ function updatePayCalc(){
   if(btn) btn.disabled = !valid;
 }
 function checkout(){
+  if(!actionAllowed('sales_add')){toast(t('tidakPunyaAkses'),true);return;}
   if(state.cart.length === 0){ toast(t('keranjangKosong'), true); return; }
   const pel = document.getElementById('posPel').value.trim() || 'Umum';
   const metode = document.getElementById('posMetode').value;
@@ -1315,7 +1316,7 @@ function exportExcel(filename, headers, rows){
   html += '</tr></thead><tbody>';
   rows.forEach(r=>{ html += '<tr>'; r.forEach(c=>{ html += `<td style="padding:4px;">${c}</td>`; }); html += '</tr>'; });
   html += '</tbody></table>';
-  const blob = new Blob(['\ufeff<html><head><meta charset="UTF-8"></head><body>' + html + '</body></html>'], {type:'application/vnd.ms-excel'});
+  const blob = new Blob(['\ufeff<html><head><meta charset="UTF-8"><style>.user-badge{cursor:pointer;transition:background .18s,box-shadow .18s}.user-badge:hover,.user-badge:focus-visible{background:rgba(128,160,160,.15);outline:2px solid var(--accent,#168b83);outline-offset:2px}.user-badge .avatar{overflow:hidden;flex-shrink:0}</style></head><body>' + html + '</body></html>'], {type:'application/vnd.ms-excel'});
   const url = URL.createObjectURL(blob); const a = document.createElement('a');
   a.href = url; a.download = filename + '.xls'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(()=> URL.revokeObjectURL(url), 1000);
@@ -1361,6 +1362,7 @@ function applyFilterRiwayat(){
   renderRiwayat();
 }
 function exportRiwayat(){
+  if(!actionAllowed('export_data')){toast(t('tidakPunyaAkses'),true);return;}
   const data = LS.get('bfr_penjualan', []); const f = state.filterRiwayat;
   let filtered = data.slice();
   if(f.start) filtered = filtered.filter(d => d.tanggal >= f.start);
@@ -1475,6 +1477,7 @@ function renderPembelian(){
     </table></div>`;
 }
 function formPembelian(id){
+  if(!actionAllowed(id?'purchase_edit':'purchase_add')){toast(t('tidakPunyaAkses'),true);return;}
   const data = LS.get('bfr_pembelian', []); const item = id ? data.find(d=>d.id===id) : null;
   openModal(`
     <h3>${item?t('edit'):t('tambah')} ${t('pembelian')}</h3>
@@ -1487,6 +1490,7 @@ function formPembelian(id){
     <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${t('batal')}</button><button class="btn btn-primary" onclick="simpanPembelian(${id||0})">${t('simpan')}</button></div>`);
 }
 function simpanPembelian(id){
+  if(!actionAllowed(id?'purchase_edit':'purchase_add')){toast(t('tidakPunyaAkses'),true);return;}
   const tanggal = document.getElementById('f_tgl').value;
   const supplier = document.getElementById('f_sup').value.trim();
   const item = document.getElementById('f_item').value.trim();
@@ -1526,11 +1530,13 @@ function renderBiaya(){
     </table></div>`;
 }
 function exportBiaya(){
+  if(!actionAllowed('export_data')){toast(t('tidakPunyaAkses'),true);return;}
   const data = LS.get('bfr_biaya', []);
   const rows = data.map(d => [d.tanggal, d.kategori, d.keterangan, d.nominal]);
   exportExcel('biaya_biaya_' + today(), ['Tanggal','Kategori','Keterangan','Nominal'], rows);
 }
 function formBiaya(id){
+  if(!actionAllowed(id?'expense_edit':'expense_add')){toast(t('tidakPunyaAkses'),true);return;}
   const data = LS.get('bfr_biaya', []); const item = id ? data.find(d=>d.id===id) : null;
   const cats = ['Listrik','Air','Gaji','Sewa','Internet','Maintenance','Pajak','Lain-lain'];
   openModal(`
@@ -1542,6 +1548,7 @@ function formBiaya(id){
     <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${t('batal')}</button><button class="btn btn-primary" onclick="simpanBiaya(${id||0})">${t('simpan')}</button></div>`);
 }
 function simpanBiaya(id){
+  if(!actionAllowed(id?'expense_edit':'expense_add')){toast(t('tidakPunyaAkses'),true);return;}
   const tanggal = document.getElementById('f_tgl').value;
   const kategori = document.getElementById('f_kat').value;
   const keterangan = document.getElementById('f_ket').value.trim();
@@ -1641,10 +1648,10 @@ function setSubPengaturan(sub){
 }
 
 function renderSubMasterMenu(){
-  const menu = LS.get('bfr_menu', []); const isO = isOwner();
+  const menu = LS.get('bfr_menu', []); const isO = actionAllowed("menu_add") || actionAllowed("menu_edit") || actionAllowed("menu_delete");
   return `
     <div class="section-title">${t('subMasterMenu')}</div>
-    ${isO ? `<div class="toolbar"><div class="spacer"></div><button class="btn btn-add" onclick="formMenu()">+ ${t('tambah')}</button></div>`
+    ${actionAllowed("menu_add") ? `<div class="toolbar"><div class="spacer"></div><button class="btn btn-add" onclick="formMenu()">+ ${t('tambah')}</button></div>`
       : `<div class="card" style="margin-bottom:16px;color:var(--muted);font-size:14px;">${t('hanyaOwner')}</div>`}
     <div class="table-wrap"><table>
       <thead><tr><th>${t('ikon')}</th><th>${t('namaMenu')}</th><th>${t('kategori')}</th><th>${t('harga')}</th><th>${t('status')}</th>${isO?`<th>${t('aksi')}</th>`:''}</tr></thead>
@@ -1654,8 +1661,8 @@ function renderSubMasterMenu(){
         <td><span class="tag purple">${m.kategori}</span></td>
         <td style="color:var(--primary-dark);font-weight:700;">${fmt(m.harga)}</td>
         <td><span class="tag ${m.aktif?'green':'red'}">${m.aktif?t('aktif'):t('nonaktif')}</span></td>
-        ${isO ? `<td><button class="btn btn-ghost btn-sm" onclick="formMenu(${m.id})">${I.edit}</button>
-        <button class="btn btn-danger btn-sm" onclick="hapusMenu(${m.id})">${I.trash}</button></td>` : ''}
+        ${isO ? `<td>${actionAllowed("menu_edit") ? `<button class="btn btn-ghost btn-sm" onclick="formMenu(${m.id})">${I.edit}</button>` : ''}
+        ${actionAllowed("menu_delete") ? `<button class="btn btn-danger btn-sm" onclick="hapusMenu(${m.id})">${I.trash}</button>` : ''} </td>` : ''}
       </tr>`).join('') || `<tr><td colspan="${isO?6:5}" class="empty"><div class="empty-ico">${I.utensils}</div><p>${t('belumAdaMenu')}</p></td></tr>`}</tbody>
     </table></div>`;
 }
@@ -1712,7 +1719,7 @@ function renderSubBahasa(){
    16. MASTER MENU CRUD
 ========================================================= */
 function formMenu(id){
-  if(!isOwner()){ toast(t('hanyaOwner'), true); return; }
+  if(!actionAllowed(id?'menu_edit':'menu_add')){ toast(t('hanyaOwner'), true); return; }
   const data = LS.get('bfr_menu', []); const m = id ? data.find(x=>x.id===id) : null;
   const cats = ['Makanan','Minuman','Snack','Dessert','Lainnya'];
   openModal(`
@@ -1725,7 +1732,7 @@ function formMenu(id){
     <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${t('batal')}</button><button class="btn btn-primary" onclick="simpanMenu(${id||0})">${t('simpan')}</button></div>`);
 }
 function simpanMenu(id){
-  if(!isOwner()){ toast(t('hanyaOwner'), true); return; }
+  if(!actionAllowed(id?'menu_edit':'menu_add')){ toast(t('hanyaOwner'), true); return; }
   const nama = document.getElementById('fm_nama').value.trim();
   const kategori = document.getElementById('fm_kat').value;
   const harga = Number(document.getElementById('fm_harga').value);
@@ -1739,7 +1746,7 @@ function simpanMenu(id){
   LS.set('bfr_menu', data); closeModal(); renderPengaturan(); toast(t('berhasilSimpan'));
 }
 function hapusMenu(id){
-  if(!isOwner()) return;
+  if(!actionAllowed('menu_delete')) return;
   if(!confirm(t('konfirmasiHapus'))) return;
   let data = LS.get('bfr_menu', []); data = data.filter(x=>x.id!==id);
   LS.set('bfr_menu', data); renderPengaturan(); toast(t('dataDihapus'));
@@ -1751,7 +1758,9 @@ function hapusMenu(id){
 function formUser(id){
   if(!isOwner()){ toast(t('hanyaOwner'), true); return; }
   const users = LS.get('bfr_users', []); const u = id ? users.find(x=>x.id===id) : null;
-  const allPerms = MENUS.map(m=>({key:m.key, label:t(m.labelKey)}));
+  const allPerms = MENUS.map(m=>({key:m.key,label:t(m.labelKey)}))
+    .concat(Object.entries(ACCESS_SUBS).flatMap(([p,ss])=>ss.map(([k,l])=>({key:p+'_'+k,label:t(p==='rugilaba'?'navRugiLaba':'navPengaturan')+' / '+t(l)}))))
+    .concat(ACTIONS.map(([key,id,en])=>({key,label:LANG==='id'?id:en})));
   const curPerms = u ? u.perms : ['dashboard'];
   openModal(`
     <h3>${u?t('edit'):t('tambah')} User</h3>
@@ -1801,6 +1810,7 @@ function hapusUser(id){
    18. HAPUS DATA + FILTER TABLE
 ========================================================= */
 function hapusData(key, id, cb){
+  if((key==='bfr_pembelian'&&!actionAllowed('purchase_delete'))||(key==='bfr_biaya'&&!actionAllowed('expense_delete'))){toast(t('tidakPunyaAkses'),true);return;}
   if(key === 'bfr_penjualan' && !canDeletePenjualan()){ toast(t('tidakPunyaAkses'), true); return; }
   if(!confirm(t('konfirmasiHapus'))) return;
   let data = LS.get(key, []); data = data.filter(d=>d.id!==id);
@@ -1811,6 +1821,186 @@ function filterTable(tableId, q){
   rows.forEach(r=>{ r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
 }
 
+
+/* Profile and granular access controls */
+const ACCESS_SUBS = {
+  'rugilaba': [['harian','subHarian'],['total','subTotal']],
+  'pengaturan': [['master','subMasterMenu'],['user','subManajemenUser'],['info','subInfoResto'],['bahasa','subBahasa']]
+};
+const ACTIONS = [
+ ['menu_add','Tambah menu','Add menu'],['menu_edit','Edit menu','Edit menu'],['menu_delete','Hapus menu','Delete menu'],
+
+ ['purchase_add','Tambah pembelian','Add purchase'],['purchase_edit','Edit pembelian','Edit purchase'],['purchase_delete','Hapus pembelian','Delete purchase'],
+ ['expense_add','Tambah biaya','Add expense'],['expense_edit','Edit biaya','Edit expense'],['expense_delete','Hapus biaya','Delete expense'],
+ ['sales_add','Simpan transaksi','Save sale'],['export_data','Export Excel','Export Excel']
+];
+I18N.id.navProfile='Profile User'; I18N.en.navProfile='User Profile';
+const escProfile = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Upgrade existing accounts once; retain their previous menu access.
+const oldSeed = seed;
+seed = function(){
+  oldSeed();
+  const users=LS.get('bfr_users',[]);
+  users.forEach(u=>{
+    if(!u.perms) u.perms=[];
+    if(!u.actionV3){
+      if(u.perms.includes('pembelian')) u.perms.push('purchase_add','purchase_edit','purchase_delete');
+      if(u.perms.includes('biaya')) u.perms.push('expense_add','expense_edit','expense_delete');
+      if(u.perms.includes('penjualan')) u.perms.push('sales_add');
+      if(u.perms.includes('biaya')||u.perms.includes('riwayat')) u.perms.push('export_data');
+      u.actionV3=true;
+    }
+    if(!u.accessV2){
+      u.perms.push('profile');
+      Object.entries(ACCESS_SUBS).forEach(([parent,subs])=>{
+        if(u.perms.includes(parent)) subs.forEach(([k])=>{
+          if(k!=='bahasa' && (parent!=='pengaturan'||k==='master'||k==='info'||u.role==='owner')) u.perms.push(parent+'_'+k);
+        });
+      });
+      if(u.role==='owner') ACTIONS.forEach(([k])=>u.perms.push(k));
+      u.accessV2=true;
+    }
+    if(u.id==='owner') {
+      u.perms=[...new Set([...u.perms,...MENUS.map(m=>m.key),...Object.entries(ACCESS_SUBS).flatMap(([p,ss])=>ss.map(([k])=>p+'_'+k)),...ACTIONS.map(a=>a[0]),DELETE_PERM])];
+    }
+    // Language and personal profile are available to every account.
+    u.perms=[...new Set([...u.perms,'profile','pengaturan_bahasa'])];
+  });
+  LS.set('bfr_users',users);
+};
+seed();
+function subAllowed(parent,sub){return parent==='pengaturan'&&sub==='bahasa' || can(parent+'_'+sub);}
+function actionAllowed(key){return !!state.user && (state.user.id==='owner'||can(key));}
+const originalNavGroup=navGroup;
+navGroup=function(m){
+  const el=originalNavGroup(m);
+  el.querySelectorAll('.nav-sub-item').forEach(item=>{if(!subAllowed(m.key,item.dataset.sub)) item.remove();});
+  return el;
+};
+const originalRenderNav=renderNav;
+renderNav=function(){
+  originalRenderNav();
+  const nav=document.getElementById('nav');
+  // Always expose language, even without the settings menu.
+  if(nav && !can('pengaturan')){
+    const b=document.createElement('button'); b.className='btn btn-ghost btn-sm'; b.style.margin='8px'; b.textContent='🌐 '+(LANG==='id'?'Ganti bahasa':'Change language');
+    b.onclick=()=>{state.page='language'; renderPage(); closeSidebar();}; nav.appendChild(b);
+  }
+};
+function renderProfile(){
+  const u=state.user;
+  document.getElementById('pageContent').innerHTML=`<div class="card"><div class="section-title">${t('navProfile')}</div>
+  <div class="field"><label>User ID</label><input value="${escProfile(u.id)}" readonly></div>
+  <div class="field"><label>${LANG==='id'?'Nama lengkap':'Full name'}</label><input id="profileName" value="${escProfile(u.name)}"></div>
+  <div class="field"><label>${LANG==='id'?'Password baru (opsional)':'New password (optional)'}</label><input id="profilePass" type="password" autocomplete="new-password"></div>
+  <div class="field"><label>${LANG==='id'?'Konfirmasi password':'Confirm password'}</label><input id="profileConfirm" type="password" autocomplete="new-password"></div>
+  <button class="btn btn-primary" onclick="saveProfile()">${LANG==='id'?'Simpan profile':'Save profile'}</button></div>`;
+}
+function saveProfile(){
+  const name=document.getElementById('profileName').value.trim(), pass=document.getElementById('profilePass').value, confirmPass=document.getElementById('profileConfirm').value;
+  if(!state.user||!name||pass!==confirmPass){toast(LANG==='id'?'Nama wajib diisi dan konfirmasi password harus sama.':'Name required and passwords must match.',true);return;}
+  const users=LS.get('bfr_users',[]), u=users.find(x=>x.id===state.user.id);
+  if(!u)return; u.name=name; if(pass)u.pass=pass; LS.set('bfr_users',users); state.user=u;
+  document.getElementById('uName').textContent=name; document.getElementById('uAvatar').textContent=name.charAt(0).toUpperCase(); toast(t('berhasilSimpan'));
+}
+const originalRenderPage=renderPage;
+renderPage=function(){
+  if(state.page==='profile'){document.getElementById('pageTitle').textContent=t('navProfile'); document.getElementById('pageSub').textContent=''; renderProfile();return;}
+  if(state.page==='language'){document.getElementById('pageTitle').textContent=t('subBahasa');document.getElementById('pageSub').textContent='';document.getElementById('pageContent').innerHTML=renderSubBahasa();return;}
+  if(state.page==='pengaturan'||state.page==='rugilaba'){
+    const prop=state.page==='pengaturan'?'subPengaturan':'subRugiLaba';
+    if(!subAllowed(state.page,state[prop])){
+      const first=ACCESS_SUBS[state.page].find(([k])=>subAllowed(state.page,k));
+      if(!first){state.page='language';renderPage();return;} state[prop]=first[0];
+    }
+  }
+  originalRenderPage();
+};
+
+// Keep action controls consistent with the granted permissions on each render.
+function filterActionButtons(){
+  const root=document.getElementById('pageContent'); if(!root||!state.user)return;
+  root.querySelectorAll('button[onclick]').forEach(b=>{
+    const a=b.getAttribute('onclick')||''; let p=null;
+    if(a.startsWith('formPembelian(')) p=a==='formPembelian()'?'purchase_add':'purchase_edit';
+    else if(a.startsWith('formBiaya(')) p=a==='formBiaya()'?'expense_add':'expense_edit';
+    else if(a.includes("hapusData('bfr_pembelian'")) p='purchase_delete';
+    else if(a.includes("hapusData('bfr_biaya'")) p='expense_delete';
+    else if(a.startsWith('exportRiwayat(')||a.startsWith('exportBiaya(')) p='export_data';
+    else if(a.startsWith('checkout(')) p='sales_add';
+    if(p&&!actionAllowed(p)) b.style.display='none';
+  });
+}
+['renderPembelian','renderBiaya','renderRiwayat','renderPenjualan'].forEach(name=>{});
+// Apply after DOM updates, including filter and transaction refreshes.
+window.addEventListener('DOMContentLoaded',()=>{
+  const root=document.getElementById('pageContent');
+  if(root) new MutationObserver(()=>filterActionButtons()).observe(root,{childList:true,subtree:true});
+});
+
+/* Clickable account badge and local profile photo */
+function paintUserAvatar(u){
+  const el=document.getElementById('uAvatar');
+  el.replaceChildren();
+  if(u && u.photo && /^data:image\/(jpeg|png|webp);base64,/.test(u.photo)){
+    const img=document.createElement('img'); img.src=u.photo; img.alt='';
+    img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';
+    el.appendChild(img);
+  } else el.textContent=(u?.name||'U').charAt(0).toUpperCase();
+}
+let profilePhotoDraft=null, profilePhotoVersion=0;
+function openUserProfile(){
+  if(!state.user)return;
+  const u=state.user, id=++profilePhotoVersion;
+  profilePhotoDraft=u.photo||'';
+  openModal(`<h3>${LANG==='id'?'Profil pengguna':'User profile'}</h3>
+    <div style="display:flex;align-items:center;gap:14px;margin:16px 0">
+      <div id="profilePreview" class="avatar" style="width:64px;height:64px;overflow:hidden"></div>
+      <div><label for="profilePhoto" style="cursor:pointer">${LANG==='id'?'Pilih foto profil':'Choose profile photo'}</label>
+      <input id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp" style="max-width:100%;font-size:12px">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="clearProfilePhoto()">${LANG==='id'?'Hapus foto':'Remove photo'}</button></div>
+    </div>
+    <div class="field"><label>User ID</label><input readonly value="${escProfile(u.id)}"></div>
+    <div class="field"><label>${LANG==='id'?'Nama lengkap':'Full name'}</label><input id="profileName" value="${escProfile(u.name)}"></div>
+    <div class="field"><label>${LANG==='id'?'Password baru (opsional)':'New password (optional)'}</label><input id="profilePass" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>${LANG==='id'?'Konfirmasi password':'Confirm password'}</label><input id="profileConfirm" type="password" autocomplete="new-password"></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${t('batal')}</button><button id="saveProfileBtn" class="btn btn-primary" onclick="saveUserProfile()">${t('simpan')}</button></div>`);
+  previewProfilePhoto(u.name);
+  document.getElementById('profilePhoto').onchange=async e=>{
+    const f=e.target.files[0]; if(!f)return;
+    const version=++profilePhotoVersion;
+    if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>5*1024*1024){toast('JPG/PNG/WebP, max 5 MB',true);return;}
+    const btn=document.getElementById('saveProfileBtn'); btn.disabled=true;
+    const url=URL.createObjectURL(f);
+    try{
+      const img=new Image(); img.src=url; await img.decode();
+      const canvas=document.createElement('canvas'), scale=Math.min(1,320/Math.max(img.width,img.height));
+      canvas.width=Math.max(1,Math.round(img.width*scale)); canvas.height=Math.max(1,Math.round(img.height*scale));
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      if(version!==profilePhotoVersion||!document.getElementById('profilePreview'))return;
+      profilePhotoDraft=canvas.toDataURL('image/webp',0.85); previewProfilePhoto(u.name);
+    }catch(err){toast(LANG==='id'?'Foto tidak dapat dibaca':'Unable to read photo',true);}
+    finally{URL.revokeObjectURL(url);btn.disabled=false;}
+  };
+}
+function previewProfilePhoto(name){
+  const el=document.getElementById('profilePreview'); if(!el)return;
+  el.replaceChildren();
+  if(profilePhotoDraft){const img=document.createElement('img');img.src=profilePhotoDraft;img.alt='';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';el.appendChild(img);}
+  else el.textContent=name.charAt(0).toUpperCase();
+}
+function clearProfilePhoto(){++profilePhotoVersion;profilePhotoDraft='';previewProfilePhoto(state.user.name);const b=document.getElementById('saveProfileBtn');if(b)b.disabled=false;}
+function saveUserProfile(){
+  if(!state.user)return;
+  const name=document.getElementById('profileName').value.trim(), pass=document.getElementById('profilePass').value, confirmPass=document.getElementById('profileConfirm').value;
+  if(!name||pass!==confirmPass){toast(LANG==='id'?'Nama wajib diisi dan konfirmasi password harus sama.':'Name required and passwords must match.',true);return;}
+  const users=LS.get('bfr_users',[]), u=users.find(x=>x.id===state.user.id);
+  if(!u)return;
+  u.name=name;u.photo=profilePhotoDraft;if(pass)u.pass=pass;
+  try{LS.set('bfr_users',users);}catch(e){toast('Storage full',true);return;}
+  state.user=u;document.getElementById('uName').textContent=name;paintUserAvatar(u);closeModal();toast(t('berhasilSimpan'));
+}
 /* =========================================================
    19. INIT
 ========================================================= */
